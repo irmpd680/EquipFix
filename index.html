@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>设备维修缺件情况</title>
+<style>
+  :root{
+    --blue:#2f6fed;
+    --red:#c92a2a;
+    --green:#2b8a3e;
+    --gray:#868e96;
+    --line:#eef0f3;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  body{
+    margin:0;
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+    background:#f2f3f5;color:#1f2329;font-size:15px;line-height:1.5;
+  }
+  .app{max-width:760px;margin:0 auto;padding:0 12px 48px;}
+  .topbar{padding:18px 4px 10px;}
+  .topbar h1{margin:0;font-size:18px;font-weight:700;letter-spacing:.5px;}
+
+  /* 选项卡 */
+  .tabs{display:flex;gap:6px;background:#fff;border-radius:11px;padding:5px;
+        margin-bottom:12px;box-shadow:0 1px 3px rgba(0,0,0,.06);}
+  .tab{flex:1;border:0;background:transparent;padding:10px 0;border-radius:8px;
+       font-size:15px;font-weight:600;color:#646a73;cursor:pointer;font-family:inherit;}
+  .tab.active{background:var(--blue);color:#fff;}
+
+  /* 卡片 */
+  .card{background:#fff;border-radius:12px;padding:14px;margin-bottom:12px;
+        box-shadow:0 1px 3px rgba(0,0,0,.06);}
+  .card-head{display:flex;align-items:center;justify-content:space-between;
+             font-weight:600;font-size:15px;margin-bottom:10px;}
+  .muted{color:var(--gray);font-weight:400;font-size:13px;}
+  .hint{font-size:12px;color:var(--gray);margin-top:8px;}
+  .empty{text-align:center;color:#adb5bd;padding:28px 0;font-size:14px;}
+
+  /* 输入框 */
+  .field input{width:100%;padding:11px 13px;border:1px solid #dee2e6;border-radius:9px;
+               font-size:16px;outline:none;font-family:inherit;letter-spacing:1px;}
+  .field input:focus{border-color:var(--blue);}
+
+  /* 图例 */
+  .legend{display:flex;gap:16px;font-size:12px;color:var(--gray);margin-bottom:10px;flex-wrap:wrap;}
+  .dot{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px;vertical-align:-1px;}
+  .dot.need{background:#ffc9c9;border:1px solid #fa5252;}
+  .dot.ok{background:#b2f2bb;border:1px solid #40c057;}
+
+  /* 部件行 */
+  .part-list{display:flex;flex-direction:column;gap:6px;}
+  .part-row{display:flex;align-items:center;gap:6px;padding:9px 10px;border-radius:9px;
+            border:1px solid transparent;cursor:pointer;user-select:none;
+            transition:background .15s,border-color .15s;}
+  .part-row.need{background:#fff1f0;border-color:#ffd3d0;}
+  .part-row.ok{background:#ebfbee;border-color:#c3f0cd;}
+  .pname{flex:1;min-width:0;font-size:14.5px;font-weight:600;
+         white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .part-row.need .pname{color:var(--red);}
+  .part-row.ok .pname{color:var(--green);}
+  .sub-row{margin-left:20px;}
+  .sub-row .pname::before{content:'└ ';color:#c1c7cd;font-weight:400;}
+
+  .size-input,.qty-input{
+    border:1px solid #ced4da;border-radius:6px;padding:4px 3px;font-size:12px;
+    text-align:center;background:#fff;outline:none;color:#333;font-family:inherit;flex:none;
+  }
+  .size-input{width:56px;}
+  .qty-input{width:42px;}
+  .size-input:focus,.qty-input:focus{border-color:var(--blue);}
+
+  .pstate{font-size:10.5px;padding:2px 6px;border-radius:20px;white-space:nowrap;flex:none;}
+  .need .pstate{background:#ffe3e3;color:var(--red);}
+  .ok   .pstate{background:#d3f9d8;color:var(--green);}
+
+  /* 按钮 */
+  .btn{border:0;border-radius:9px;padding:11px 16px;font-size:15px;font-weight:600;
+       cursor:pointer;font-family:inherit;}
+  .btn:active{opacity:.85;}
+  .btn.primary{background:var(--blue);color:#fff;}
+  .btn.ghost{background:#f1f3f5;color:#495057;}
+  .btn.danger{background:#fff0f0;color:var(--red);}
+  .btn.tiny{padding:5px 10px;font-size:12px;font-weight:500;border-radius:7px;}
+  .btn.block{display:block;width:100%;}
+  .mt8{margin-top:8px;}
+
+  /* 记录列表 */
+  .rec{display:flex;align-items:center;gap:10px;padding:10px 2px;border-bottom:1px solid var(--line);}
+  .rec:last-child{border-bottom:0;}
+  .rec-no{font-weight:700;font-size:15px;min-width:52px;}
+  .rec-info{flex:1;font-size:13px;color:var(--gray);}
+
+  /* 汇总 */
+  .sum-row{display:flex;align-items:center;gap:10px;padding:11px 2px;border-bottom:1px solid var(--line);}
+  .sum-row:last-child{border-bottom:0;}
+  .sum-left{flex:1;min-width:0;}
+  .sum-name{font-size:14.5px;font-weight:600;}
+  .sum-size{font-size:12px;color:var(--gray);font-weight:400;margin-left:6px;
+            background:#f1f3f5;padding:1px 6px;border-radius:5px;}
+  .sum-dev{font-size:11.5px;color:var(--gray);margin-top:3px;word-break:break-all;line-height:1.45;}
+  .sum-qty{font-size:21px;font-weight:700;color:var(--red);min-width:52px;text-align:right;}
+  .sum-qty small{font-size:11px;color:var(--gray);font-weight:400;margin-left:2px;}
+
+  /* 提示 */
+  #toast{position:fixed;left:50%;bottom:44px;transform:translate(-50%,16px);
+         background:rgba(0,0,0,.82);color:#fff;padding:10px 20px;border-radius:20px;
+         font-size:14px;opacity:0;pointer-events:none;transition:all .25s;
+         z-index:999;max-width:82vw;text-align:center;}
+  #toast.show{opacity:1;transform:translate(-50%,0);}
+
+  .panel{display:none;}
+  .panel.active{display:block;}
+</style>
+</head>
+<body>
+
+<div class="app">
+  <div class="topbar"><h1>设备维修缺件情况</h1></div>
+
+  <nav class="tabs">
+    <button class="tab active" data-tab="input">单个设备录入</button>
+    <button class="tab" data-tab="summary">缺件汇总</button>
+  </nav>
+
+  <!-- ============ 录入页 ============ -->
+  <section class="panel active" id="panel-input">
+
+    <div class="card">
+      <div class="card-head"><span>① 设备号</span></div>
+      <div class="field">
+        <input id="deviceNo" type="text" maxlength="3" autocomplete="off"
+               placeholder="例如 A1、B12、3C">
+      </div>
+      <div class="hint">2~3 位，由字母和数字组成</div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><span>② 点选「不需要更换」的部件</span></div>
+      <div class="legend">
+        <span><i class="dot need"></i>需更换（默认，缺件）</span>
+        <span><i class="dot ok"></i>不需更换（点击切换）</span>
+      </div>
+      <div id="partList" class="part-list"></div>
+    </div>
+
+    <div class="card">
+      <button id="btnConfirm" class="btn primary block">确认录入</button>
+      <button id="btnReset" class="btn ghost block mt8">重置本设备</button>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <span>已录入设备</span>
+        <span id="recordCount" class="muted"></span>
+      </div>
+      <div id="recordList"></div>
+    </div>
+
+  </section>
+
+  <!-- ============ 汇总页 ============ -->
+  <section class="panel" id="panel-summary">
+    <div class="card">
+      <div class="card-head">
+        <span>缺件汇总</span>
+        <button id="btnClearAll" class="btn tiny danger">清空全部</button>
+      </div>
+      <div id="summaryList"></div>
+    </div>
+  </section>
+
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* =========================================================
+     一、部件预设（17 项）
+     hasQty  : 是否显示可编辑的数量框（默认 1，不显示）
+     hasSize : 是否显示可编辑的尺寸框
+     sub     : 是否是「中保温2」的子部件（默认隐藏）
+     ========================================================= */
+  const PARTS = [
+    { name:'上保温',    hasSize:true,  size:'默认' },
+    { name:'底部保温',  hasSize:true,  size:'300'  },
+    { name:'下测温管' },
+    { name:'垫片',      hasQty:true,   qty:2 },
+    { name:'垫高环',    hasSize:true,  size:'418'  },
+    { name:'隔热环',    hasSize:true,  size:'330'  },
+    { name:'石墨环',    hasSize:true,  size:'330'  },
+    { name:'上电极棒',  hasQty:true,   qty:3, hasSize:true, size:'默认' },
+    { name:'上加热器',  hasSize:true,  size:'默认' },
+    { name:'下电极棒',  hasQty:true,   qty:3 },
+    { name:'套筒',      hasQty:true,   qty:3, hasSize:true, size:'103' },
+    { name:'下保温',    hasSize:true,  size:'默认' },
+    { name:'中保温2',   hasSize:true,  size:'扩30', children:['中保温1-2','中保温1-1'] },
+    { name:'中保温1-2', hasSize:true,  size:'扩30', sub:true },
+    { name:'中保温1-1', hasSize:true,  size:'扩30', sub:true },
+    { name:'下加热器',  hasSize:true,  size:'330'  },
+    { name:'屏蔽桶',    hasSize:true,  size:'418'  }
+  ];
+
+  /* =========================================================
+     二、全局状态
+     ========================================================= */
+  const LS_KEY = 'repair_missing_parts_v1';
+
+  let records  = [];      // 已确认的设备记录
+  let draft    = {};      // 当前正在录入的设备
+  let showSub  = false;   // 「中保温1-1 / 1-2」是否已展开
+
+  /* =========================================================
+     三、工具函数
+     ========================================================= */
+  function esc(s){
+    return String(s).replace(/[&<>"']/g, function(c){
+      return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+    });
+  }
+
+  function toast(msg){
+    var el = document.getElementById('toast');
+    if (!el){
+      el = document.createElement('div');
+      el.id = 'toast';
+      document.body.appendChild(el);
+    }
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(el._t);
+    el._t = setTimeout(function(){ el.classList.remove('show'); }, 1800);
+  }
+
+  function save(){
+    try { localStorage.setItem(LS_KEY, JSON.stringify(records)); } catch(e){}
+  }
+
+  function load(){
+    try {
+      var s = localStorage.getItem(LS_KEY);
+      records = s ? JSON.parse(s) : [];
+      if (!Array.isArray(records)) records = [];
+    } catch(e){ records = []; }
+  }
+
+  /* =========================================================
+     四、录入草稿
+     ========================================================= */
+  function newDraft(){
+    draft = {};
+    PARTS.forEach(function(p){
+      draft[p.name] = {
+        replace: true,              // 默认：需要更换（红色）
+        size: p.size || '',
+        qty:  p.qty  || 1
+      };
+    });
+    showSub = false;
+  }
+
+  function renderParts(){
+    var box = document.getElementById('partList');
+    box.innerHTML = '';
+
+    PARTS.forEach(function(p){
+      if (p.sub && !showSub) return;          // 子部件未展开则不显示
+
+      var d   = draft[p.name];
+      var row = document.createElement('div');
+      row.className = 'part-row ' + (d.replace ? 'need' : 'ok') + (p.sub ? ' sub-row' : '');
+      row.dataset.name = p.name;
+
+      var name = document.createElement('span');
+      name.className = 'pname';
+      name.textContent = p.name;
+      row.appendChild(name);
+
+      if (p.hasSize){
+        var si = document.createElement('input');
+        si.className = 'size-input';
+        si.value = d.size;
+        si.setAttribute('aria-label', '尺寸');
+        si.title = '尺寸';
+        row.appendChild(si);
+      }
+      if (p.hasQty){
+        var qi = document.createElement('input');
+        qi.className = 'qty-input';
+        qi.type = 'number';
+        qi.min = '1';
+        qi.value = d.qty;
+        qi.setAttribute('aria-label', '数量');
+        qi.title = '数量';
+        row.appendChild(qi);
+      }
+
+      var st = document.createElement('span');
+      st.className = 'pstate';
+      st.textContent = d.replace ? '需更换' : '不需更换';
+      row.appendChild(st);
+
+      box.appendChild(row);
+    });
+  }
+
+  /* =========================================================
+     五、事件绑定
+     ========================================================= */
+  function bindEvents(){
+
+    // —— 部件点击：切换红/绿 ——
+    document.getElementById('partList').addEventListener('click', function(e){
+      if (e.target.tagName === 'INPUT') return;      // 输入框不触发切换
+
+      var row = e.target.closest('.part-row');
+      if (!row) return;
+
+      var name = row.dataset.name;
+      draft[name].replace = !draft[name].replace;
+
+      // 「中保温2」第一次被点选 → 展开子部件，并继承父状态
+      var def = PARTS.filter(function(x){ return x.name === name; })[0];
+      if (def && def.children && !showSub){
+        showSub = true;
+        def.children.forEach(function(cn){
+          draft[cn].replace = draft[name].replace;
+        });
+      }
+      renderParts();
+    });
+
+    // —— 尺寸 / 数量 手动修改 ——
+    document.getElementById('partList').addEventListener('input', function(e){
+      var row = e.target.closest('.part-row');
+      if (!row) return;
+      var name = row.dataset.name;
+
+      if (e.target.classList.contains('size-input')){
+        draft[name].size = e.target.value;
+      } else if (e.target.classList.contains('qty-input')){
+        var v = parseInt(e.target.value, 10);
+        draft[name].qty = (isNaN(v) || v < 1) ? 1 : v;
+      }
+    });
+
+    // —— 确认录入 ——
+    document.getElementById('btnConfirm').addEventListener('click', function(){
+      var noEl = document.getElementById('deviceNo');
+      var no   = noEl.value.trim().toUpperCase();
+
+      if (!/^[A-Za-z0-9]{2,3}$/.test(no)){
+        toast('设备号需为 2~3 位字母或数字');
+        noEl.focus();
+        return;
+      }
+
+      // 收集「需要更换」的部件
+      var items = [];
+      PARTS.forEach(function(p){
+        if (p.sub && !showSub) return;
+        var d = draft[p.name];
+        if (!d.replace) return;
+        items.push({
+          name: p.name,
+          size: p.hasSize ? (d.size || '') : '',
+          qty:  p.hasQty  ? d.qty : 1
+        });
+      });
+
+      // 重号处理
+      var dup = records.filter(function(r){ return r.deviceNo === no; })[0];
+      if (dup && !window.confirm('设备 ' + no + ' 已录入，是否覆盖？')) return;
+      if (dup) records = records.filter(function(r){ return r.deviceNo !== no; });
+
+      records.push({ deviceNo: no, items: items, time: Date.now() });
+      save();
+
+      renderRecords();
+      renderSummary();
+
+      newDraft();
+      noEl.value = '';
+      renderParts();
+
+      toast('设备 ' + no + ' 已录入，缺件 ' + items.length + ' 项');
+    });
+
+    // —— 重置本设备 ——
+    document.getElementById('btnReset').addEventListener('click', function(){
+      newDraft();
+      document.getElementById('deviceNo').value = '';
+      renderParts();
+      toast('已重置');
+    });
+
+    // —— 删除单条记录 ——
+    document.getElementById('recordList').addEventListener('click', function(e){
+      var btn = e.target.closest('[data-del]');
+      if (!btn) return;
+      var no = btn.dataset.del;
+      if (!window.confirm('删除设备 ' + no + ' 的记录？')) return;
+      records = records.filter(function(r){ return r.deviceNo !== no; });
+      save();
+      renderRecords();
+      renderSummary();
+    });
+
+    // —— 清空全部 ——
+    document.getElementById('btnClearAll').addEventListener('click', function(){
+      if (!records.length) return;
+      if (!window.confirm('确定清空全部设备记录？')) return;
+      records = [];
+      save();
+      renderRecords();
+      renderSummary();
+      toast('已清空全部记录');
+    });
+
+    // —— 选项卡切换 ——
+    document.querySelectorAll('.tab').forEach(function(t){
+      t.addEventListener('click', function(){
+        document.querySelectorAll('.tab').forEach(function(x){
+          x.classList.toggle('active', x === t);
+        });
+        document.querySelectorAll('.panel').forEach(function(p){
+          p.classList.toggle('active', p.id === 'panel-' + t.dataset.tab);
+        });
+        if (t.dataset.tab === 'summary') renderSummary();
+      });
+    });
+  }
+
+  /* =========================================================
+     六、已录入设备列表
+     ========================================================= */
+  function renderRecords(){
+    var box = document.getElementById('recordList');
+    var cnt = document.getElementById('recordCount');
+    cnt.textContent = records.length ? ('共 ' + records.length + ' 台') : '';
+
+    if (!records.length){
+      box.innerHTML = '<div class="empty">还没有录入设备</div>';
+      return;
+    }
+    box.innerHTML = records.map(function(r){
+      return '<div class="rec">' +
+               '<span class="rec-no">' + esc(r.deviceNo) + '</span>' +
+               '<span class="rec-info">缺 ' + r.items.length + ' 项部件</span>' +
+               '<button class="btn tiny ghost" data-del="' + esc(r.deviceNo) + '">删除</button>' +
+             '</div>';
+    }).join('');
+  }
+
+  /* =========================================================
+     七、缺件汇总
+     ★ 汇总键 = 部件名 + 尺寸 → 同种部件不同尺寸分开统计
+     ========================================================= */
+  function renderSummary(){
+    var box = document.getElementById('summaryList');
+
+    if (!records.length){
+      box.innerHTML = '<div class="empty">暂无缺件数据，请先录入设备</div>';
+      return;
+    }
+
+    var map = new Map();   // key: name||size
+    records.forEach(function(r){
+      r.items.forEach(function(it){
+        var key = it.name + '||' + it.size;
+        var g = map.get(key);
+        if (!g){
+          g = { name: it.name, size: it.size, qty: 0, devices: [] };
+          map.set(key, g);
+        }
+        g.qty += Number(it.qty) || 1;
+        if (g.devices.indexOf(r.deviceNo) === -1) g.devices.push(r.deviceNo);
+      });
+    });
+
+    // 按预设顺序排序
+    var order = {};
+    PARTS.forEach(function(p, i){ order[p.name] = i; });
+
+    var arr = Array.from(map.values()).sort(function(a, b){
+      var oa = (order[a.name] === undefined ? 999 : order[a.name]);
+      var ob = (order[b.name] === undefined ? 999 : order[b.name]);
+      if (oa !== ob) return oa - ob;
+      return String(a.size).localeCompare(String(b.size));
+    });
+
+    arr.forEach(function(g){
+      g.devices.sort(function(a, b){
+        return a.localeCompare(b, 'zh', { numeric: true });
+      });
+    });
+
+    box.innerHTML = arr.map(function(g){
+      var sizeTxt = (g.size && g.size !== '默认')
+        ? '<span class="sum-size">' + esc(g.size) + '</span>' : '';
+      return '<div class="sum-row">' +
+               '<div class="sum-left">' +
+                 '<div class="sum-name">' + esc(g.name) + sizeTxt + '</div>' +
+                 '<div class="sum-dev">' + g.devices.map(esc).join('、') + '</div>' +
+               '</div>' +
+               '<div class="sum-qty">' + g.qty + '<small>件</small></div>' +
+             '</div>';
+    }).join('');
+  }
+
+  /* =========================================================
+     八、启动
+     ========================================================= */
+  function init(){
+    load();
+    newDraft();
+    renderParts();
+    renderRecords();
+    renderSummary();
+    bindEvents();
+  }
+
+  document.addEventListener('DOMContentLoaded', init);
+
+})();
+</script>
+</body>
+</html>
